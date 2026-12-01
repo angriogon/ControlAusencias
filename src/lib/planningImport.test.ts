@@ -39,7 +39,7 @@ describe.runIf(path && existsSync(path))('planificación real', () => {
     expect(best?.name).toBe('Hoja1');
     const visits = extractVisits(best!, guess!);
     console.log('columnas', guess, '\n', visits.slice(0, 2));
-    const people = [emp('a', 'ALBERTO HERVÁS CASABÁN', 'AHC'), emp('e', 'EMILIO PALACIOS CEBOLLA', 'EMPC')];
+    const people = [emp('a', 'ANDRÉS HIDALGO CASTRO', 'AHC'), emp('e', 'ESTEBAN MARTÍN PRIETO CANO', 'EMPC')];
     const entries = new Map<string, Entry>([
       ['e|2026-11-03', { employeeId: 'e', date: '2026-11-03', code: 'V' }],   // otra clave → aviso
       ['e|2026-11-10', { employeeId: 'e', date: '2026-11-10', code: 'PC' }],  // ya PC → solo nota

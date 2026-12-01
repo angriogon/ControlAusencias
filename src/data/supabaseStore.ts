@@ -426,7 +426,8 @@ export class SupabaseStore implements DataStore {
   }
 
   onPresence(cb: (users: PresenceUser[]) => void) {
-    const ch = this.sb.channel('conectados', { config: { presence: { key: this.presenceKey } } });
+    // Canal privado: solo usuarios con sesión (política en realtime.messages, migración 012)
+    const ch = this.sb.channel('conectados', { config: { private: true, presence: { key: this.presenceKey } } });
     ch.on('presence', { event: 'sync' }, () => {
       const state = ch.presenceState<{ name: string; color: string; cell: PresenceUser['cell'] }>();
       const users: PresenceUser[] = Object.entries(state).map(([key, metas]) => {

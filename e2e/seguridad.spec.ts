@@ -41,3 +41,10 @@ test('Calendario a 1280 px: cabecera en una fila y «Más» con Team leader y Ag
   await page.locator('.menu-backdrop').click();
   await expect(page.getByRole('button', { name: /Más \(1\)/ })).toBeVisible();
 });
+
+test('La app no se dibuja si otra web la mete en un marco (clickjacking)', async ({ page, baseURL }) => {
+  await page.setContent(`<iframe src="${baseURL}" style="width:900px;height:600px"></iframe>`);
+  const marco = page.frameLocator('iframe');
+  await expect(marco.getByText(/no se puede usar dentro de otra página/)).toBeVisible();
+  await expect(marco.getByLabel('Tu nombre')).toHaveCount(0);
+});

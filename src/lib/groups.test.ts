@@ -38,10 +38,10 @@ describe('copiar nombre y teléfono', () => {
 
 describe('conservar siglas al importar', () => {
   it('recupera las siglas por nombre en las fichas nuevas que vienen sin ellas', () => {
-    const current = [emp('ÁNGEL MANUEL RÍOS GOÑI', 'AMRG'), emp('Ana Gil', 'AG')];
-    const { employees, kept } = keepSiglas([emp('Angel Manuel Rios  Goñi'), emp('Nuevo'), emp('ANA GIL', 'XX')], current);
+    const current = [emp('ÁLVARO JOSÉ PEÑA MUÑOZ', 'AJPM'), emp('Ana Gil', 'AG')];
+    const { employees, kept } = keepSiglas([emp('Alvaro Jose Peña  Muñoz'), emp('Nuevo'), emp('ANA GIL', 'XX')], current);
     expect(kept).toBe(1);
-    expect(employees.map((e) => e.siglas)).toEqual(['AMRG', '', 'XX']);
+    expect(employees.map((e) => e.siglas)).toEqual(['AJPM', '', 'XX']);
   });
 
   it('no repite unas siglas que ya trae otra ficha', () => {

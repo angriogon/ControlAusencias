@@ -75,8 +75,12 @@ export function CodePicker(p: Props) {
   const absCount = filter.trim() ? list.length : p.codes.filter((c) => c.category === 'ausencia').length;
 
   // Elemento resaltado: con filtro, el primero; sin filtro, ninguno hasta usar las flechas
-  const [active, setActive] = useState(-1);
-  useEffect(() => { setActive(filter.trim() ? 0 : -1); }, [filter]);
+  // Opción marcada, ligada al texto del filtro con el que se eligió. Si el filtro cambia,
+  // la primera coincidencia queda marcada AL MOMENTO (antes se hacía en un efecto, y un
+  // Enter muy rápido tras escribir la clave confirmaba la opción anterior: no guardaba nada).
+  const [picked, setPicked] = useState({ f: p.initialFilter, i: p.initialFilter.trim() ? 0 : -1 });
+  const active = picked.f === filter ? picked.i : filter.trim() ? 0 : -1;
+  const setActive = (i: number) => setPicked({ f: filter, i });
 
   useLayoutEffect(() => {
     const el = box.current;
