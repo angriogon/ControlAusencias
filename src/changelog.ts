@@ -25,7 +25,7 @@ export const CHANGELOG: Release[] = [
     changes: [
       'Las copias automáticas nocturnas ya no se pueden desplazar creando copias desde fuera de la app.',
       'Cambiar notas de más de 5 personas a la vez pide el modo administrador, como las claves.',
-      'Quién está conectado solo lo ven usuarios con sesión.',
+      'El tiempo real (quién está conectado y los cambios al momento) solo funciona con sesión iniciada.',
       'La app no funciona dentro de otra web (protección contra engaños de clic).',
       'Arreglo: escribir una clave y pulsar Enter muy rápido a veces no la guardaba.',
     ],
