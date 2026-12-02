@@ -377,7 +377,8 @@ export class SupabaseStore implements DataStore {
   // ---------- tiempo real ----------
   subscribe(cb: (e: LiveEvent) => void) {
     let first = true;
-    const ch = this.sb.channel('cambios')
+    // Canal privado: solo usuarios con sesión (migración 013); las filas además las filtra RLS
+    const ch = this.sb.channel('cambios', { config: { private: true } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'entries' }, (p) => {
         const row = (p.eventType === 'DELETE' ? p.old : p.new) as Row;
         cb({
@@ -426,7 +427,8 @@ export class SupabaseStore implements DataStore {
   }
 
   onPresence(cb: (users: PresenceUser[]) => void) {
-    const ch = this.sb.channel('conectados', { config: { presence: { key: this.presenceKey } } });
+    // Canal privado: solo usuarios con sesión (política en realtime.messages, migración 012)
+    const ch = this.sb.channel('conectados', { config: { private: true, presence: { key: this.presenceKey } } });
     ch.on('presence', { event: 'sync' }, () => {
       const state = ch.presenceState<{ name: string; color: string; cell: PresenceUser['cell'] }>();
       const users: PresenceUser[] = Object.entries(state).map(([key, metas]) => {

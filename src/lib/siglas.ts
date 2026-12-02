@@ -5,9 +5,9 @@ const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /**
  * Siglas a partir del nombre: iniciales del nombre y apellidos.
- *  «ÁNGEL MANUEL RÍOS GOÑI»                         → AMRG
- *  «BORTELANO GARCÍA, JUAN MANUEL(especialista)»    → JMBG (con coma: «Apellidos, Nombre»)
- *  «GALLARDO DE LOS SANTOS, MIGUEL ANGEL»           → MAGS (sin partículas)
+ *  «ÁLVARO JOSÉ PEÑA MUÑOZ»                         → AJPM
+ *  «LORENTE VIDAL, JUAN CARLOS(especialista)»       → JCLV (con coma: «Apellidos, Nombre»)
+ *  «NAVARRO DE LA TORRE, PABLO ANDRÉS»              → PANT (sin partículas)
  * Lo que va entre paréntesis o detrás se ignora. Es una propuesta: se revisa en Ajustes.
  */
 export function makeSiglas(nombre: string): string {

@@ -19,6 +19,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.11.1',
+    date: '2026-12-01',
+    title: 'Auditoría de seguridad',
+    changes: [
+      'Las copias automáticas nocturnas ya no se pueden desplazar creando copias desde fuera de la app.',
+      'Cambiar notas de más de 5 personas a la vez pide el modo administrador, como las claves.',
+      'El tiempo real (quién está conectado y los cambios al momento) solo funciona con sesión iniciada.',
+      'La app no funciona dentro de otra web (protección contra engaños de clic).',
+      'Arreglo: escribir una clave y pulsar Enter muy rápido a veces no la guardaba.',
+    ],
+  },
+  {
     version: '1.11.0',
     date: '2026-11-20',
     title: 'Seguridad y orden',
