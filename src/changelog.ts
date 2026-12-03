@@ -19,6 +19,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.12.0',
+    date: '2026-12-03',
+    title: 'Guardias, vacaciones y filas del Excel',
+    changes: [
+      '«📤 Enviar» en el calendario: copia o exporta a Excel solo las guardias (TS/TF) o solo las vacaciones (V) de una semana o un mes.',
+      'Operativa → Vacaciones: días y VP de cada año, con el anterior y el siguiente; «Preparar año siguiente» para el reinicio del 1 de enero.',
+      'La ficha de cada técnico permite ajustar sus días y su VP del año (modo administrador).',
+      'La sincronización con el Excel da de alta a los técnicos nuevos, actualiza sus datos y da de baja a quien ya no está.',
+    ],
+  },
+  {
     version: '1.11.1',
     date: '2026-12-01',
     title: 'Auditoría de seguridad',

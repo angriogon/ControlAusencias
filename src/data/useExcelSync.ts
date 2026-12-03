@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DataStore } from './store';
 import type { AppData } from './useAppData';
 import { idbDel, idbGet, idbSet } from './idb';
-import { deserializeSnapshot, fullDiff, planSync, rowsToChanges, serializeSnapshot, snapshotOf, staleMinutes, type DiffRow, type Snapshot, type SyncPlan } from '../lib/excelSync';
+import {
+  deserializeSnapshot, fullDiff, MAX_AUTO_REMOVALS, peopleDiff, planPeople, planSync, rowsToChanges, serializeSnapshot, snapshotOf, staleMinutes,
+  personKey, type DiffRow, type PersonDiff, type Snapshot, type SyncPlan,
+} from '../lib/excelSync';
+import type { CellChange, NoteChange } from '../types';
+import type { Employee } from '../types';
 
 /**
  * Sincronización Excel (SharePoint sincronizado con OneDrive en este PC) → app.
@@ -39,9 +44,9 @@ export interface ExcelSync {
   /** Primera vez: diferencias entre el Excel y la app para que el usuario decida. */
   pending: { plan: SyncPlan; fileName: string } | null;
   /** Revisión completa de diferencias Excel ↔ app (abierta). */
-  review: { rows: DiffRow[]; from: string; to: string; fileTime: string } | null;
+  review: { rows: DiffRow[]; people: PersonDiff[]; from: string; to: string; fileTime: string } | null;
   compare: () => Promise<void>;
-  applyReview: (rows: DiffRow[]) => Promise<void>;
+  applyReview: (rows: DiffRow[], people?: PersonDiff[]) => Promise<void>;
   closeReview: () => void;
   /** Hay una comprobación en marcha. */
   checking: boolean;
@@ -50,6 +55,27 @@ export interface ExcelSync {
   resume: () => Promise<void>;
   stop: () => Promise<void>;
   checkNow: () => Promise<void>;
+}
+
+/** La foto anterior sin las personas que se acaban de dar de alta: así sus días del Excel se aplican todos. */
+function withoutPeople(base: Snapshot | null, added: Employee[]): Snapshot | null {
+  if (!base || !added.length) return base;
+  const keys = new Set(added.map((e) => personKey(e.nombre)));
+  return { ...base, cells: new Map([...base.cells].filter(([k]) => !keys.has(k.slice(0, k.lastIndexOf('|'))))) };
+}
+
+/** Días y notas del Excel de una persona (para quien se da de alta desde la revisión). */
+function cellsOf(snap: Snapshot, emp: Employee, known: Set<string>): { cells: CellChange[]; notes: NoteChange[] } {
+  const prefix = `${personKey(emp.nombre)}|`;
+  const cells: CellChange[] = [];
+  const notes: NoteChange[] = [];
+  for (const [k, v] of snap.cells) {
+    if (!k.startsWith(prefix)) continue;
+    const date = k.slice(prefix.length);
+    if (v.code && known.has(v.code)) cells.push({ employeeId: emp.id, date, code: v.code });
+    if (v.note) notes.push({ employeeId: emp.id, date, text: v.note });
+  }
+  return { cells, notes };
 }
 
 /** Guarda la configuración; si el navegador no puede guardar el archivo, la sincronización sigue en esta sesión. */
@@ -105,9 +131,9 @@ export function useExcelSync(store: DataStore, data: AppData, enabled: boolean, 
     };
   };
 
-  const warn = (plan: SyncPlan) => {
-    const w: string[] = [];
-    if (plan.unknownPeople.length) w.push(`Personas del Excel que no están en la app (no se sincronizan): ${plan.unknownPeople.join(', ')}. Dalas de alta en Ajustes con el mismo nombre.`);
+  const warn = (plan: SyncPlan, extra: string[] = []) => {
+    const w: string[] = [...extra];
+    if (plan.unknownPeople.length) w.push(`Personas del Excel que no están en la app (no se sincronizan): ${plan.unknownPeople.join(', ')}. Revísalo en «Revisar diferencias con el Excel».`);
     if (plan.unknownCodes.size) w.push(`Claves del Excel que no existen en la app (esas celdas no se tocan): ${[...plan.unknownCodes].map(([c, n]) => `${c} (${n})`).join(', ')}.`);
     setWarnings(w);
   };
@@ -120,6 +146,40 @@ export function useExcelSync(store: DataStore, data: AppData, enabled: boolean, 
     setLast(info);
     try { localStorage.setItem('ca-excel-last', JSON.stringify(info)); } catch { /* */ }
     notifyRef.current(`🔄 Excel sincronizado: ${plan.cells.length} día(s) y ${plan.notes.length} nota(s) de ${plan.people} persona(s)${plan.overwritten ? ` · ${plan.overwritten} cambio(s) hechos en la app sustituidos por el Excel` : ''}.`, plan.overwritten ? 'warn' : 'info');
+  };
+
+  /**
+   * Personas (filas del Excel): altas, cambios de datos y bajas desde la última foto. Devuelve la
+   * lista de fichas ya actualizada (para planificar las celdas de las personas nuevas en la misma
+   * lectura) y avisos. Más de MAX_AUTO_REMOVALS bajas de golpe no se aplican solas: se revisan a mano.
+   */
+  const syncPeople = async (prev: Snapshot | null, snap: Snapshot, fileName: string): Promise<{ employees: Employee[]; notes: string[]; added: Employee[] }> => {
+    const d = dataRef.current;
+    const plan = planPeople(prev, snap, d.employees);
+    const notes: string[] = [];
+    const remove = plan.remove.length <= MAX_AUTO_REMOVALS ? plan.remove : [];
+    if (plan.remove.length > MAX_AUTO_REMOVALS) {
+      notes.push(`${plan.remove.length} personas han desaparecido del Excel de golpe y no se han dado de baja solas, por si es un error del archivo. Revísalo en «Revisar diferencias con el Excel».`);
+    }
+    const changes = [...plan.add, ...plan.update, ...remove];
+    if (!changes.length) return { employees: d.employees, notes, added: [] };
+    try {
+      await store.syncExcelPeople(changes, `Sincronización con Excel · ${fileName} (personas)`);
+    } catch (e) {
+      notes.push(`No se pudieron sincronizar las personas: ${(e as Error).message}`);
+      return { employees: d.employees, notes, added: [] };
+    }
+    const byId = new Map(changes.map((e) => [e.id, e]));
+    const employees = [...d.employees.map((e) => {
+      const c = byId.get(e.id);
+      return c ? { ...c, siglas: e.siglas, orden: e.orden, notas: e.notas } : e;
+    }), ...plan.add];
+    d.setEmployees(employees);
+    const parts = [plan.add.length && `${plan.add.length} alta(s): ${plan.add.map((e) => e.nombre).join(', ')}`,
+      remove.length && `${remove.length} baja(s): ${remove.map((e) => e.nombre).join(', ')}`,
+      plan.update.length && `${plan.update.length} ficha(s) actualizada(s)`].filter(Boolean);
+    notifyRef.current(`👤 Personas del Excel: ${parts.join(' · ')}.`, 'info');
+    return { employees, notes, added: plan.add };
   };
 
   /** Comprueba el archivo; si ha cambiado, aplica las diferencias. */
@@ -137,10 +197,10 @@ export function useExcelSync(store: DataStore, data: AppData, enabled: boolean, 
       const { file, snap } = await withTimeout(read(c.handle), 60000, 'No se ha podido leer el Excel a tiempo. Se reintentará solo.');
       const raw = await idbGet<Parameters<typeof deserializeSnapshot>[0]>(BASE);
       const base = raw ? deserializeSnapshot(raw) : null;
-      const d = dataRef.current;
+      const people = await syncPeople(base, snap, c.fileName);
       const cur = await appState(snap);
-      const plan = planSync(base, snap, d.employees, cur.entries, cur.notes, d.codes);
-      warn(plan);
+      const plan = planSync(withoutPeople(base, people.added), snap, people.employees, cur.entries, cur.notes, dataRef.current.codes);
+      warn(plan, people.notes);
       await apply(plan, `Sincronización con Excel · ${c.fileName}`);
       // Solo se avanza la foto si todo ha ido bien (si falla, se reintenta en la siguiente vuelta)
       await idbSet(BASE, serializeSnapshot(snap));
@@ -251,10 +311,11 @@ export function useExcelSync(store: DataStore, data: AppData, enabled: boolean, 
       const rows = fullDiff(snap, from, to, d.employees,
         new Map(list.map((e) => [`${e.employeeId}|${e.date}`, e])),
         new Map(noteList.map((n) => [`${n.employeeId}|${n.date}`, n])), d.codes);
+      const people = peopleDiff(snap, d.employees);
       reviewSnap.current = { snap, lastModified: file.lastModified };
       setFileTime(new Date(file.lastModified).toISOString());
-      setReview({ rows, from, to, fileTime: new Date(file.lastModified).toISOString() });
-      if (!rows.length) notifyRef.current('✓ La app y el Excel coinciden: no hay diferencias.', 'ok');
+      setReview({ rows, people, from, to, fileTime: new Date(file.lastModified).toISOString() });
+      if (!rows.length && !people.length) notifyRef.current('✓ La app y el Excel coinciden: no hay diferencias.', 'ok');
     } catch (e) {
       notifyRef.current(`No se pudo comparar con el Excel: ${(e as Error).message}`, 'error');
     } finally {
@@ -263,23 +324,30 @@ export function useExcelSync(store: DataStore, data: AppData, enabled: boolean, 
     }
   }, [store]);
 
-  const applyReview = useCallback(async (rows: DiffRow[]) => {
+  const applyReview = useCallback(async (rows: DiffRow[], people: PersonDiff[] = []) => {
     const c = cfg.current;
     const r = reviewSnap.current;
     if (!c || !r) return;
     try {
-      const { cells, notes } = rowsToChanges(rows);
-      if (cells.length || notes.length) {
-        await store.applyExternal(cells, notes, `Revisión de diferencias con el Excel · ${c.fileName}`);
-        await dataRef.current.reloadAll();
+      if (people.length) {
+        await store.syncExcelPeople(people.map((p) => p.result), `Revisión de personas con el Excel · ${c.fileName}`);
       }
+      const { cells, notes } = rowsToChanges(rows);
+      // Las personas que se dan de alta (o vuelven) traen sus días y notas del Excel
+      for (const p of people.filter((x) => x.kind === 'person-new' || x.kind === 'person-back')) {
+        const fromExcel = cellsOf(r.snap, p.result, new Set(dataRef.current.codes.map((x) => x.code)));
+        cells.push(...fromExcel.cells);
+        notes.push(...fromExcel.notes);
+      }
+      if (cells.length || notes.length) await store.applyExternal(cells, notes, `Revisión de diferencias con el Excel · ${c.fileName}`);
+      if (people.length || cells.length || notes.length) await dataRef.current.reloadAll();
       // A partir de ahora la sincronización compara con este Excel ya revisado
       await idbSet(BASE, serializeSnapshot(r.snap));
       c.lastModified = r.lastModified;
       await saveCfg(c);
       setReview(null);
-      notifyRef.current(cells.length || notes.length
-        ? `✓ Aplicadas ${cells.length} clave(s) y ${notes.length} nota(s) del Excel. Queda en el Historial y se puede deshacer de una vez.`
+      notifyRef.current(cells.length || notes.length || people.length
+        ? `✓ Aplicado del Excel: ${people.length ? `${people.length} persona(s), ` : ''}${cells.length} clave(s) y ${notes.length} nota(s). Queda en el Historial.`
         : 'Revisión cerrada sin aplicar cambios.', 'ok');
     } catch (e) {
       notifyRef.current(`No se pudieron aplicar: ${(e as Error).message}`, 'error');
@@ -291,7 +359,11 @@ export function useExcelSync(store: DataStore, data: AppData, enabled: boolean, 
     const first = firstSnap.current;
     if (!c || !first || !pending) return;
     try {
-      if (doApply) await apply(pending.plan, `Sincronización inicial con Excel · ${c.fileName}`);
+      if (doApply) {
+        const people = await syncPeople(null, first.snap, c.fileName);
+        const cur = await appState(first.snap);
+        await apply(planSync(null, first.snap, people.employees, cur.entries, cur.notes, dataRef.current.codes), `Sincronización inicial con Excel · ${c.fileName}`);
+      }
       await idbSet(BASE, serializeSnapshot(first.snap));
       await saveCfg(c);
       setPending(null);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AppData } from '../data/useAppData';
 import { MONTHS_SHORT } from '../lib/dates';
 import { matches } from '../lib/search';
+import { allowance } from '../lib/vacations';
 
 /** Equivalente a la hoja "Resumen año" y a las columnas de totales del Excel. */
 export function SummaryView({ data }: { data: AppData }) {
@@ -38,7 +39,8 @@ export function SummaryView({ data }: { data: AppData }) {
   const rows = people.map((e) => {
     const m = counts.get(e.id) ?? new Map<string, number>();
     const totalAbs = [...m.entries()].filter(([c]) => absenceCodes.has(c)).reduce((s, [, n]) => s + n, 0);
-    return { e, m, vLeft: e.diasVacaciones - (m.get('V') ?? 0), vpLeft: e.vpPendientes - (m.get('VP') ?? 0), totalAbs };
+    const a = allowance(data.vacCfg, e, year);
+    return { e, m, a, vLeft: a.dias - (m.get('V') ?? 0), vpLeft: a.vp - (m.get('VP') ?? 0), totalAbs };
   });
   const val = (r: (typeof rows)[number], key: string): number | string => {
     if (key === 'orden') return r.e.orden;
@@ -106,11 +108,11 @@ export function SummaryView({ data }: { data: AppData }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ e, m, vLeft, vpLeft, totalAbs }) => (
+            {rows.map(({ e, m, a, vLeft, vpLeft, totalAbs }) => (
               <tr key={e.id}>
                 <td><b>{e.nombre}</b><div className="muted small">{[e.equipo, e.zona].filter(Boolean).join(' · ')}</div></td>
-                <td className={`num ${vLeft < 0 ? 'neg' : vLeft === 0 ? 'zero' : ''}`}>{vLeft} <span className="muted small">/ {e.diasVacaciones}</span></td>
-                <td className={`num ${vpLeft < 0 ? 'neg' : ''}`}>{e.vpPendientes ? vpLeft : <span className="muted">–</span>}</td>
+                <td className={`num ${vLeft < 0 ? 'neg' : vLeft === 0 ? 'zero' : ''}`}>{vLeft} <span className="muted small">/ {a.dias}</span></td>
+                <td className={`num ${vpLeft < 0 ? 'neg' : ''}`}>{a.vp ? vpLeft : <span className="muted">–</span>}</td>
                 <td className="num"><b>{totalAbs}</b></td>
                 {usedCodes.map((c) => <td key={c.code} className="num">{m.get(c.code) || ''}</td>)}
               </tr>

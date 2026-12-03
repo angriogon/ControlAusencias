@@ -2,7 +2,7 @@
  * Esquema de la base de datos de Supabase (generado con el generador de tipos de
  * Supabase el 20/11/2026 a partir del proyecto en producción). Si cambias tablas o
  * funciones en una migración, vuelve a generarlo y sustitúyelo.
- * Añadido a mano hasta regenerar: mark_export (migración 011).
+ * Añadido a mano hasta regenerar: mark_export (011) y sync_excel_people (014).
  */
 export type Json =
   | string
@@ -149,6 +149,7 @@ export type Database = {
         Returns: undefined
       }
       mark_export: { Args: never; Returns: undefined }
+      sync_excel_people: { Args: { p_label: string; p_people: Json }; Returns: undefined }
       my_name: { Args: never; Returns: string }
       my_role: { Args: never; Returns: string }
       person_key: { Args: { p: string }; Returns: string }

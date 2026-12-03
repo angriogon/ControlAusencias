@@ -8,14 +8,16 @@ import { CoverageMap, WhoCanGo } from './ops/Coverage';
 import { Workload, Balances } from './ops/Figures';
 import { ReportDialog } from './ops/ReportDialog';
 import { Agenda } from './ops/Agenda';
+import { Vacations } from './ops/Vacations';
 
-export type Sub = 'hoy' | 'agenda' | 'cobertura' | 'cifras';
+export type Sub = 'hoy' | 'agenda' | 'cobertura' | 'cifras' | 'vacaciones';
 
 const SUBS: [Sub, string][] = [
   ['hoy', '🎯 Centro de mando'],
   ['agenda', '📆 Agenda y tareas'],
   ['cobertura', '🗺️ Cobertura'],
   ['cifras', '🧮 Cifras'],
+  ['vacaciones', '🏖️ Vacaciones'],
 ];
 
 type CovMode = 'mapa' | 'quien';
@@ -85,6 +87,7 @@ export function OpsView({ store, data, user, onGoto, initialSub }: {
         {num === 'carga' && <Workload data={data} />}
         {num === 'resumen' && <SummaryView data={data} />}
       </>}
+      {sub === 'vacaciones' && <Vacations data={data} />}
       {report && <ReportDialog data={data} onClose={() => setReport(false)} />}
     </div>
   );

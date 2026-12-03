@@ -46,8 +46,8 @@ export function EmployeeForm({ initial, isNew, others = [], onClose, onSave }: {
         {text('telefono', 'Teléfono')}
         {text('extension', 'Extensión')}
         {text('guardias', 'Guardias')}
-        {num('diasVacaciones', 'Días de vacaciones del año')}
-        {num('vpPendientes', 'Vacaciones pendientes año anterior (VP)')}
+        {num('diasVacaciones', 'Días de vacaciones (los de la ficha / Excel)')}
+        {num('vpPendientes', 'VP de la ficha / Excel')}
         {num('diasLh', 'Días libre por horas (LH)')}
         <label className="span2">Notas<textarea rows={2} value={e.notas} onChange={(ev) => set('notas', ev.target.value)} /></label>
       </div>

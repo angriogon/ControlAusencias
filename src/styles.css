@@ -594,7 +594,7 @@ fieldset.equipos legend { font-size: 12px; font-weight: 600; color: var(--muted)
 
 /* ---------- Calendario: cabecera compacta ---------- */
 .toolbar { gap: 8px; }
-.cal-search { width: 170px; }
+.cal-search { width: 120px; }
 .toolbar select.on { border-color: var(--brand-2); background: var(--brand-soft); font-weight: 600; }
 .on-toggle { background: var(--brand-soft); border-color: var(--brand-2); }
 .sync-about summary { cursor: pointer; width: fit-content; margin-bottom: 6px; }
@@ -606,3 +606,25 @@ fieldset.equipos legend { font-size: 12px; font-weight: 600; color: var(--muted)
 .more-filters { position: relative; }
 .more-pop { left: 0; right: auto; gap: 6px; padding: 8px; min-width: 200px; }
 .more-pop select { width: 100%; }
+
+/* ---------- Enviar guardias / vacaciones ---------- */
+.extract { display: flex; flex-direction: column; gap: 12px; }
+.extract-kind button { padding: 8px 16px; font-weight: 600; }
+.extract-period { min-width: 190px; text-align: center; }
+.extract-preview { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.extract-empty { padding: 24px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 10px; }
+
+/* ---------- Vacaciones por año ---------- */
+.vacations { display: flex; flex-direction: column; gap: 10px; }
+.vac-help .vac-input { width: 64px; }
+.vac-table th, .vac-table td { white-space: nowrap; }
+.vac-table .yr-cur { background: #f3f7fc; }
+.vac-table .vac-years th { font-size: 13px; color: var(--brand); border-bottom: none; }
+.vac-table .yr-side { color: var(--muted); }
+.vac-input { width: 64px; padding: 3px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.src-persona { font-weight: 700; }
+.vac-input.src-persona { border-color: var(--brand-2); }
+.src-ficha { color: var(--muted); }
+.vac-table td.warn { color: #9a6a00; }
+.review-people { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.review-people h3 { margin: 4px 0; }

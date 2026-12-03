@@ -215,6 +215,13 @@ export class SupabaseStore implements DataStore {
     return (data as string) ?? null;
   }
 
+  async syncExcelPeople(people: Employee[], label: string) {
+    if (!people.length) return;
+    const { error } = await this.sb.rpc('sync_excel_people', { p_people: asJson(people.map(empToRow)), p_label: label });
+    if (error?.message?.includes('sync_excel_people')) throw new Error('Falta aplicar la migración 014 (sincronizar personas) en Supabase.');
+    fail(error);
+  }
+
   async applyExternal(cells: CellChange[], notes: NoteChange[], label: string) {
     let batch: string | null = null;
     // Trozos de 2000 para no superar el tamaño de petición (cada trozo es un lote del historial)

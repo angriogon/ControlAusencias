@@ -16,7 +16,7 @@ export function ReportDialog({ data, onClose }: { data: AppData; onClose: () => 
     try {
       await data.loadYear(ym.y);
       const { exportOpsReport } = await import('../../lib/opsReport');
-      await exportOpsReport(data.employees, data.codes, data.entries, data.notes, data.ops, ym.y, ym.m);
+      await exportOpsReport(data.employees, data.codes, data.entries, data.notes, data.ops, ym.y, ym.m, data.vacCfg);
       toast('Informe descargado');
       onClose();
     } catch (e) { toast(`No se pudo generar: ${(e as Error).message}`, 'error'); } finally { setBusy(false); }

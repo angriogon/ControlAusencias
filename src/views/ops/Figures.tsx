@@ -99,7 +99,7 @@ export function Balances({ data }: { data: AppData }) {
   useEffect(() => { data.loadYear(year); }, [year, data.loadYear]);
   const active = useMemo(() => data.employees.filter((e) => e.activo), [data.employees]);
   const equipos = [...new Set(active.map((e) => e.equipo).filter(Boolean))].sort();
-  const rows = useMemo(() => balances(active, data.entries, year).sort((a, b) => b.vacLeft - a.vacLeft || a.emp.nombre.localeCompare(b.emp.nombre)), [active, data.entries, year]);
+  const rows = useMemo(() => balances(active, data.entries, year, data.vacCfg).sort((a, b) => b.vacLeft - a.vacLeft || a.emp.nombre.localeCompare(b.emp.nombre)), [active, data.entries, year, data.vacCfg]);
   const shown = rows.filter((r) => (!equipo || r.emp.equipo === equipo) && (!onlyPending || r.vacLeft >= 10));
   const pend10 = rows.filter((r) => r.vacLeft >= 10);
   const daysLeft = dateRange(todayIso(), `${year}-12-31`).filter((d) => !isWeekend(d)).length;

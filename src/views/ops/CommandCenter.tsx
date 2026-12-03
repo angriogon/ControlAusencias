@@ -52,9 +52,9 @@ export function CommandCenter({ store, data, user, onAsk, onGo, onGoto }: {
   const vacAlert = useMemo(() => {
     const { y, m0 } = parseIso(today);
     if (m0 < 9) return null; // a partir de octubre
-    const list = balances(data.employees.filter((e) => e.activo), data.entries, y).filter((b) => b.vacLeft >= 10);
+    const list = balances(data.employees.filter((e) => e.activo), data.entries, y, data.vacCfg).filter((b) => b.vacLeft >= 10);
     return { people: list.length, days: list.reduce((s, b) => s + b.vacLeft, 0) };
-  }, [today, data.employees, data.entries]);
+  }, [today, data.employees, data.entries, data.vacCfg]);
 
   const isTomorrow = date === nextWorkday(addDays(today, 1)) && date !== today;
   return (

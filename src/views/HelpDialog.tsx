@@ -14,7 +14,8 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
             <li>En la celda se ve el icono del tipo (o un triángulo rojo si es una nota normal). Pasando el ratón se lee.</li>
             <li>Una <b>📌 Tarea</b> se puede repetir cada semana o cada mes. Al marcar <b>P</b> o <b>A</b>, se ofrece apuntar el motivo.</li>
             <li><b>Borrar:</b> selecciona y pulsa <kbd>Supr</kbd> (borra clave y nota).</li>
-            <li><b>Vacaciones de X a Y:</b> botón «＋ Marcar periodo».</li>
+            <li><b>Vacaciones de X a Y:</b> botón «＋ Periodo».</li>
+            <li><b>📤 Enviar:</b> copia (como tabla para el correo) o exporta a Excel <b>solo las guardias (TS/TF)</b> o <b>solo las vacaciones (V)</b> de una semana o un mes, por equipo, zona o team leader.</li>
             <li><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> como en Excel, también desde Excel.</li>
           </ul>
         </section>
@@ -35,6 +36,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
             <li>La franja azul de arriba resume lo de hoy y el próximo laborable (se oculta con ✕ hasta mañana).</li>
             <li><b>Cobertura:</b> semáforo de zonas por día (🟢 cubierta · 🟡 justa · 🔴 sin cubrir · ⚪ festivo) y <b>¿Quién puede ir?</b>: zona + día → técnicos disponibles, primero los de la zona y con menos carga.</li>
             <li><b>Cifras:</b> saldos (vacaciones, festivos trabajados), carga de PC por técnico y resumen del año.</li>
+            <li><b>Vacaciones:</b> días y VP de cada año (RRHH), con el año anterior y el siguiente; en modo administrador se ajustan ahí y «Preparar año siguiente» hace el reinicio del 1 de enero.</li>
             <li>Fichas con datos que faltan: <b>Ajustes → Revisar datos</b>.</li>
             <li>Al marcar una ausencia que deja una zona sin el mínimo de técnicos, sale un aviso amarillo (no bloquea).</li>
           </ul>

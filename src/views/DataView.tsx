@@ -8,7 +8,7 @@ import { exportToExcel } from '../lib/excelExport';
 import { Modal, useUi, Empty } from '../components/ui';
 import { AdminGate, useAdmin } from '../components/admin';
 import type { ExcelSync } from '../data/useExcelSync';
-import type { DiffKind } from '../lib/excelSync';
+import type { DiffKind, PersonDiff } from '../lib/excelSync';
 import { relativeTime } from '../lib/dates';
 import { keepSiglas } from '../lib/siglas';
 import { EXPORT_EVERY_DAYS, exportDays } from '../lib/exportReminder';
@@ -77,6 +77,7 @@ export function DataView({ store, data, user, sync, part }: { store: DataStore; 
     await exportToExcel(
       { employees: data.employees, codes: data.codes, entries: [...data.entries.values()], notes: [...data.notes.values()] },
       expFrom, expTo, `Control Ausencias ${formatDate(expFrom).replace(/\//g, '-')} a ${formatDate(expTo).replace(/\//g, '-')}.xlsx`,
+      data.vacCfg,
     );
     await data.markExport();
   });
@@ -289,7 +290,7 @@ function SyncPanel({ sync, user }: { sync: ExcelSync; user: AppUser }) {
         </>
       )}
       {s.warnings.map((w) => <p key={w} className="warn-box small">{w}</p>)}
-      {s.review && s.review.rows.length > 0 && <ReviewDialog sync={s} />}
+      {s.review && (s.review.rows.length > 0 || s.review.people.length > 0) && <ReviewDialog sync={s} />}
       {s.pending && (
         <Modal title="Primera sincronización con el Excel" onClose={() => s.stop()} footer={<>
           <button onClick={() => s.confirmFirst(false)}>Empezar desde ahora</button>
@@ -322,6 +323,10 @@ const KIND: Record<DiffKind, { label: string; help: string; def: boolean }> = {
   'note-app-only': { label: 'Notas que el Excel no tiene', help: 'Incluye las notas y tareas hechas solo en la app (🩺, 📌…). Se borran de la app.', def: false },
 };
 
+const PERSON_KIND: Record<PersonDiff['kind'], string> = {
+  'person-new': 'Alta', 'person-back': 'Vuelve', 'person-gone': 'Baja', 'person-field': 'Datos',
+};
+
 /** Revisión completa Excel ↔ app: el usuario elige qué tipos y qué filas aplicar. */
 function ReviewDialog({ sync }: { sync: ExcelSync }) {
   const rows = sync.review!.rows;
@@ -333,14 +338,36 @@ function ReviewDialog({ sync }: { sync: ExcelSync }) {
   const chosen = rows.filter((r, i) => kinds.has(r.kind) && !off.has(i));
   const visible = rows.map((r, i) => ({ r, i })).filter(({ r }) => kinds.has(r.kind) && (!q.trim() || r.emp.nombre.toLowerCase().includes(q.trim().toLowerCase())));
   const show = (v: string | null) => (v == null ? <span className="muted">(vacío)</span> : v.length > 60 ? `${v.slice(0, 60)}…` : v);
-  const apply = async () => { setBusy(true); await sync.applyReview(chosen); setBusy(false); };
+  const people = sync.review!.people;
+  const [peopleOff, setPeopleOff] = useState<Set<number>>(new Set());
+  const chosenPeople = people.filter((_, i) => !peopleOff.has(i));
+  const apply = async () => { setBusy(true); await sync.applyReview(chosen, chosenPeople); setBusy(false); };
   return (
     <Modal title="🔍 Diferencias entre el Excel y la app" wide onClose={sync.closeReview} footer={<>
       <span className="muted small" style={{ marginRight: 'auto' }}>Se aplica el valor del Excel. Queda en el Historial como un solo lote y se puede deshacer.</span>
       <button onClick={sync.closeReview}>Cancelar</button>
-      <button className="primary" disabled={busy || !chosen.length} onClick={apply}>{busy ? 'Aplicando…' : `Aplicar ${chosen.length} cambio(s)`}</button>
+      <button className="primary" disabled={busy || !(chosen.length + chosenPeople.length)} onClick={apply}>{busy ? 'Aplicando…' : `Aplicar ${chosen.length + chosenPeople.length} cambio(s)`}</button>
     </>}>
       <div className="form">
+        {people.length > 0 && (
+          <div className="review-people">
+            <h3>Personas (filas del Excel) · {people.length}</h3>
+            <p className="muted small">Una <b>baja</b> oculta a la persona del calendario: se conservan sus marcas y el historial, y se puede reactivar en Ajustes → Personas.</p>
+            <table className="table small">
+              <tbody>
+                {people.map((p, i) => (
+                  <tr key={`${p.kind}-${p.nombre}`} className={peopleOff.has(i) ? 'inactive' : ''}>
+                    <td><input type="checkbox" checked={!peopleOff.has(i)} aria-label={`Aplicar: ${p.nombre}`}
+                      onChange={() => setPeopleOff((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} /></td>
+                    <td className="nowrap"><span className={`tag ${p.kind === 'person-gone' ? 'warn-tag' : ''}`}>{PERSON_KIND[p.kind]}</span></td>
+                    <td><b>{p.nombre}</b></td>
+                    <td className="muted">{p.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <p className="muted small">Comparación del Excel entero (guardado el {formatDateTime(sync.review!.fileTime)}) con la app, del {formatDate(sync.review!.from)} al {formatDate(sync.review!.to)}, solo para las personas que están en los dos.</p>
         <div className="review-kinds">
           {(Object.keys(KIND) as DiffKind[]).map((k) => (

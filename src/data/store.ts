@@ -26,6 +26,11 @@ export interface DataStore {
   applyNotes(changes: NoteChange[], label: string): Promise<string | null>;
   /** Cambios que vienen del Excel sincronizado (solo admin; un lote, sin límite de personas). */
   applyExternal(cells: CellChange[], notes: NoteChange[], label: string): Promise<string | null>;
+  /**
+   * Sincronización del Excel: altas, cambios de datos y bajas (activo=false) de personas.
+   * Solo rol admin, sin modo admin. Nunca cambia siglas, orden ni notas de una ficha existente.
+   */
+  syncExcelPeople(people: Employee[], label: string): Promise<void>;
   saveEmployee(e: Employee): Promise<Employee>;
   saveCode(c: Code): Promise<void>;
   /** Borrado definitivo de una persona y todas sus marcas (se puede revertir desde historial). */

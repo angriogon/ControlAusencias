@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DataStore } from './store';
 import { DEFAULT_OPS, type GroupsConfig, type CellChange, type Code, type Employee, type Entry, type LiveEvent, type Note, type NoteChange, type OpsConfig } from '../types';
 import { parseGroups } from '../lib/groups';
+import { parseVacConfig, type VacConfig } from '../lib/vacations';
 
 export const entryKey = (employeeId: string, date: string) => `${employeeId}|${date}`;
 
@@ -181,6 +182,14 @@ export function useAppData(store: DataStore, onErrorProp: (msg: string) => void)
   const markExport = useCallback(async () => {
     await store.markExport();
     setSettings((s) => ({ ...s, ultima_exportacion: new Date().toISOString() }));
+  }, [store]);
+
+  /** Vacaciones por año (días de RRHH y VP de cada persona). */
+  const vacCfg = useMemo<VacConfig>(() => parseVacConfig(settings.vacaciones), [settings]);
+  /** Guarda los ajustes de vacaciones (requiere modo admin en el servidor). */
+  const saveVacCfg = useCallback(async (next: VacConfig, label: string) => {
+    await store.saveSetting('vacaciones', next, label);
+    setSettings((s) => ({ ...s, vacaciones: next }));
   }, [store]);
 
   /** Guarda una ficha y la deja ya actualizada en pantalla (lanza el error del servidor si falla). */
@@ -375,6 +384,8 @@ export function useAppData(store: DataStore, onErrorProp: (msg: string) => void)
     saveEmployee,
     lastExport,
     markExport,
+    vacCfg,
+    saveVacCfg,
     saveOps,
     status,
     canEdit,
