@@ -10,8 +10,10 @@ import { Grid, type GridRow, type GroupRow } from '../components/Grid';
 import { Modal, useUi } from '../components/ui';
 import { EmployeeCard } from './EmployeeCard';
 import { PlanningImport } from './PlanningImport';
+import { ExtractDialog } from '../components/ExtractDialog';
 import { coverageImpact, type CoverageWarning } from '../lib/ops';
 import { groupOf } from '../lib/groups';
+import { usedByYear, vacBalance } from '../lib/vacations';
 
 type GroupBy = 'none' | 'equipo' | 'zona' | 'teamLeader' | 'sede';
 const GROUP_LABEL: Record<GroupBy, string> = { none: 'Sin agrupar', equipo: 'Por equipo', zona: 'Por zona', teamLeader: 'Por TL', sede: 'Por sede' };
@@ -38,6 +40,7 @@ export function CalendarView({ data, onEditEmployee, onSaveSiglas, presence, onC
   const [showLegend, setShowLegend] = useState<boolean>(saved.showLegend ?? true);
   const [period, setPeriod] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [extract, setExtract] = useState(false);
   const [card, setCard] = useState<Employee | null>(null);
   /** Filtro de la leyenda de grupos: id del grupo, '-' = sin grupo, '' = todos. */
   const [grp, setGrp] = useState('');
@@ -98,13 +101,9 @@ export function CalendarView({ data, onEditEmployee, onSaveSiglas, presence, onC
 
   // Vacaciones que quedan en el año que se está viendo
   const vacLeft = useMemo(() => {
-    const used = new Map<string, number>();
-    const prefix = `${ym.y}-`;
-    for (const e of data.entries.values()) {
-      if (e.code === 'V' && e.date.startsWith(prefix)) used.set(e.employeeId, (used.get(e.employeeId) ?? 0) + 1);
-    }
-    return new Map(active.map((e) => [e.id, e.diasVacaciones - (used.get(e.id) ?? 0)]));
-  }, [data.entries, active, ym.y]);
+    const used = usedByYear(data.entries, ym.y);
+    return new Map(active.map((e) => [e.id, vacBalance(data.vacCfg, e, ym.y, used).left]));
+  }, [data.entries, active, ym.y, data.vacCfg]);
 
   const go = (delta: number) => setYm(({ y, m }) => {
     const n = m + delta;
@@ -168,6 +167,7 @@ export function CalendarView({ data, onEditEmployee, onSaveSiglas, presence, onC
         <div className="actions">
           <button className="primary" onClick={() => setPeriod(true)} disabled={!data.canEdit} title="Marcar un periodo (vacaciones de X a Y, festivo para un equipo…)">＋ Periodo</button>
           <button onClick={() => setPlanning(true)} disabled={!data.canEdit} title="Importar planificación: marca PC desde un Excel de planificación">📥 Planificación</button>
+          <button onClick={() => setExtract(true)} title="Copiar o exportar a Excel solo las guardias (TS/TF) o solo las vacaciones (V), para enviarlas por correo">📤 Enviar</button>
           <button className={showLegend ? 'on-toggle' : ''} aria-pressed={showLegend} onClick={() => setShowLegend((v) => !v)} title={showLegend ? 'Ocultar la leyenda de claves y grupos' : 'Ver la leyenda de claves y grupos'}>🎨 Leyenda</button>
         </div>
       </div>
@@ -219,6 +219,7 @@ export function CalendarView({ data, onEditEmployee, onSaveSiglas, presence, onC
         )}
 
       {planning && <PlanningImport data={data} onClose={() => setPlanning(false)} />}
+      {extract && <ExtractDialog data={data} filters={{ equipo, zona, tl }} onClose={() => setExtract(false)} />}
       {period && (
         <PeriodDialog
           employees={ordered}

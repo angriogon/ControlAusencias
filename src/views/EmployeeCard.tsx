@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { AppData } from '../data/useAppData';
 import type { Employee } from '../types';
 import { Modal } from '../components/ui';
 import { formatDate } from '../lib/dates';
+import { useAdmin } from '../components/admin';
+import { useUi } from '../components/ui';
+import { setPersonYear, usedByYear, vacBalance } from '../lib/vacations';
 
 /** Ficha rápida: datos de contacto y resumen del año de una persona. */
 export function EmployeeCard({ emp, year, data, onClose, onEdit }: {
@@ -18,8 +21,19 @@ export function EmployeeCard({ emp, year, data, onClose, onEdit }: {
   const yearNotes = useMemo(() => [...data.notes.values()]
     .filter((n) => n.employeeId === emp.id && n.date.startsWith(`${year}-`))
     .sort((a, b) => b.date.localeCompare(a.date)), [data.notes, emp.id, year]);
-  const v = counts.get('V') ?? 0;
-  const vp = counts.get('VP') ?? 0;
+  const admin = useAdmin();
+  const { toast } = useUi();
+  const bal = useMemo(() => vacBalance(data.vacCfg, emp, year, usedByYear(data.entries, year)), [data.vacCfg, data.entries, emp, year]);
+  const [adjust, setAdjust] = useState<{ dias: string; vp: string } | null>(null);
+  const saveAdjust = async () => {
+    if (!adjust || !(await admin.requestAdmin('Cambiar las vacaciones requiere el modo administrador.'))) return;
+    const n = (x: string) => (x.trim() === '' ? undefined : Math.max(0, Math.min(99, Number(x))));
+    try {
+      await data.saveVacCfg(setPersonYear(data.vacCfg, emp, year, { dias: n(adjust.dias), vp: n(adjust.vp) }), `Vacaciones ${year}: ${emp.nombre}`);
+      toast('Vacaciones guardadas');
+      setAdjust(null);
+    } catch (err) { toast((err as Error).message, 'error'); }
+  };
 
   const rows: [string, string][] = [
     ['Siglas', emp.siglas], ['Teléfono', emp.telefono], ['Extensión', emp.extension], ['Equipo', emp.equipo], ['Zona', emp.zona],
@@ -38,9 +52,22 @@ export function EmployeeCard({ emp, year, data, onClose, onEdit }: {
       </dl>
       <h3>Año {year}</h3>
       <div className="stats">
-        <div className="stat"><b>{emp.diasVacaciones - v}</b><span>vacaciones pendientes<br />({v} de {emp.diasVacaciones} usadas)</span></div>
-        <div className="stat"><b>{emp.vpPendientes - vp}</b><span>VP año anterior pendientes<br />({vp} de {emp.vpPendientes} usadas)</span></div>
+        <div className="stat"><b>{bal.left}</b><span>vacaciones pendientes<br />({bal.usedV} de {bal.dias} usadas)</span></div>
+        <div className="stat"><b>{bal.vpLeft}</b><span>VP año anterior pendientes<br />({bal.usedVP} de {bal.vp} usadas)</span></div>
       </div>
+      {data.canEdit && !adjust && (
+        <button className="link small" onClick={() => setAdjust({ dias: String(bal.dias), vp: String(bal.vp) })}>
+          {admin.active ? '' : '🔒 '}Ajustar días o VP de {year}
+        </button>
+      )}
+      {adjust && (
+        <div className="inline-form vac-adjust">
+          <label>Días {year} <input type="number" min={0} max={99} className="vac-input" value={adjust.dias} onChange={(e) => setAdjust({ ...adjust, dias: e.target.value })} /></label>
+          <label>VP <input type="number" min={0} max={99} className="vac-input" value={adjust.vp} onChange={(e) => setAdjust({ ...adjust, vp: e.target.value })} /></label>
+          <button onClick={() => setAdjust(null)}>Cancelar</button>
+          <button className="primary" onClick={saveAdjust}>Guardar</button>
+        </div>
+      )}
       <div className="legend compact">
         {data.codes.filter((c) => counts.has(c.code)).map((c) => (
           <span key={c.code} className="legend-item" title={c.label}>

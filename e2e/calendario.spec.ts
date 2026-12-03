@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { entrar, esperarCalendario, sinAvisos } from './helpers';
+import { copiado, entrar, esperarCalendario, registrarCopias, sinAvisos } from './helpers';
 
 test.describe('Calendario', () => {
   test('marcar un día con el teclado y deshacerlo con Ctrl+Z', async ({ page }) => {
@@ -18,13 +18,12 @@ test.describe('Calendario', () => {
     await expect(celda).toHaveText('');
   });
 
-  test('clic en el nombre copia NOMBRE y teléfono; ▦ selecciona el mes', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('clic en el nombre copia NOMBRE y teléfono; ▦ selecciona el mes', async ({ page }) => {
+    await registrarCopias(page);
     await entrar(page);
     await esperarCalendario(page);
     await page.locator('.person-btn').first().click();
-    const copiado = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copiado).toMatch(/^[A-ZÁÉÍÓÚÑÜ ]+\n[\d ]+$/);
+    expect(await copiado(page)).toMatch(/^[A-ZÁÉÍÓÚÑÜ ]+\n[\d ]+$/);
     await expect(page.locator('.picker')).toHaveCount(0);
     await page.locator('.rowsel-btn').first().click();
     await expect(page.locator('.picker')).toBeVisible();

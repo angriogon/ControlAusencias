@@ -1,4 +1,5 @@
 import type { Code, Employee, Entry, Note, OpsConfig } from '../types';
+import type { VacConfig } from './vacations';
 import { MONTHS, WEEKDAY_LETTER, dateRange, formatDate, isWeekend, parseIso, weekday } from './dates';
 import { absenceSet, balances, fieldStaff, pcLoad, pcWeight, zoneDay, zonesOf } from './ops';
 
@@ -10,6 +11,7 @@ const LEVEL_FILL: Record<string, string> = { ok: 'FFD5F0DD', justo: 'FFFFE9A8', 
  */
 export async function exportOpsReport(
   employees: Employee[], codes: Code[], entries: Map<string, Entry>, notes: Map<string, Note>, cfg: OpsConfig, y: number, m0: number,
+  vac?: VacConfig,
 ) {
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
@@ -103,7 +105,7 @@ export async function exportOpsReport(
   // ---------- Saldos del año ----------
   const ss = wb.addWorksheet('Saldos año', { views: [{ state: 'frozen', ySplit: 1 }] });
   ss.addRow(['Nombre', 'Equipo', 'Zona', 'Vacaciones año', 'Vac. pendientes', 'VP pendientes', 'TF+TS trabajados', 'Lf+Lh libres', 'Bajas (B)', 'Días PC']).font = bold;
-  for (const b of balances(employees.filter((x) => x.activo), entries, y).sort((a, z) => z.vacLeft - a.vacLeft)) {
+  for (const b of balances(employees.filter((x) => x.activo), entries, y, vac).sort((a, z) => z.vacLeft - a.vacLeft)) {
     const row = ss.addRow([b.emp.nombre, b.emp.equipo, b.emp.zona, b.vac, b.vacLeft, b.emp.vpPendientes ? b.vpLeft : '', b.worked, b.compensated, b.bajas, b.pc]);
     if (b.vacLeft >= 10) row.getCell(5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LEVEL_FILL.justo } };
   }

@@ -26,6 +26,8 @@ App web instalable (PWA) que sustituye al Excel «Control Ausencias presencial»
 - **Siglas**: en modo administrador, clic en la celda de siglas del calendario para editarlas ahí mismo (Enter guarda, Esc cancela; no deja repetir siglas).
 - **Sustitutos en la planificación**: si un día planificado choca con otra clave (vacaciones, baja…), se puede elegir un sustituto disponible; se le marca PC con la nota «… · sustituye a XX».
 - **Borrar**: selecciona y pulsa `Supr`, o «Vaciar celda(s)» en la paleta.
+- **📤 Enviar** (calendario): guardias TS/TF (con teléfono) o vacaciones V (en periodos) de una semana o un mes, por equipo/zona/TL; copiar como tabla para el correo o exportar a Excel. Solo esas claves.
+- **🏖️ Vacaciones** (Operativa): días (RRHH) y VP por año con el anterior y el siguiente; ajustes en modo admin y «Preparar año siguiente» (reinicio del 1 de enero).
 - **🧭 Operativa** (pestaña para dispatch, sobre los técnicos de campo: equipos configurables en Ajustes → Zonas):
   - **Centro de mando**: hoy o el siguiente laborable, zona a zona: quién trabaja, quién falta y por qué, quién está en cliente; alertas (zonas sin cubrir en los próximos 10 laborables, bajas de 5 días o más, vacaciones pendientes a fin de año) y novedades de otros compañeros.
   - **Cobertura**: semáforo zonas × días (1, 2 o 4 semanas). 🟢 cubierta · 🟡 justa (en el mínimo) · 🔴 sin cubrir · ⚪ festivo (FN/FL).

@@ -27,3 +27,18 @@ export async function sinAvisos(page: Page) {
 export async function esperarCalendario(page: Page) {
   await expect(page.locator('.person-btn').first()).toBeVisible();
 }
+
+/**
+ * El portapapeles del sistema es compartido entre pruebas en paralelo: se registra lo
+ * que la app copia (texto plano) en `window.__copiado` en lugar de leer el real.
+ */
+export async function registrarCopias(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __copiado: string };
+    w.__copiado = '';
+    const cb = navigator.clipboard;
+    cb.writeText = async (t: string) => { w.__copiado = t; };
+    cb.write = async (items: ClipboardItem[]) => { w.__copiado = await (await items[0].getType('text/plain')).text(); };
+  });
+}
+export const copiado = (page: Page) => page.evaluate(() => (window as unknown as { __copiado: string }).__copiado);

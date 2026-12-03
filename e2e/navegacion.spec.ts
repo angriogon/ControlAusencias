@@ -14,7 +14,7 @@ test('Operativa: «Ver saldos» del centro de mando lleva a Cifras → Saldos', 
   await esperarCalendario(page);
   await secciones(page).getByRole('button', { name: /Operativa/ }).click();
   const sub = page.getByRole('navigation', { name: 'Operativa' });
-  await expect(sub.getByRole('button')).toHaveText([/Centro de mando/, /Agenda/, /Cobertura/, /Cifras/, /Informe mensual/]);
+  await expect(sub.getByRole('button')).toHaveText([/Centro de mando/, /Agenda/, /Cobertura/, /Cifras/, /Vacaciones/, /Informe mensual/]);
   await sub.getByRole('button', { name: /Centro de mando/ }).click();
   await page.getByRole('button', { name: 'Ver saldos' }).click();
   await expect(sub.locator('button.on')).toHaveText(/Cifras/);

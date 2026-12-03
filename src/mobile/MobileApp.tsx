@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../changelog';
+import { allowance } from '../lib/vacations';
 import { useEffect, useMemo, useState } from 'react';
 import type { AppData } from '../data/useAppData';
 import { entryKey } from '../data/useAppData';
@@ -243,6 +244,7 @@ function PersonDetail({ data, emp, initialDate, onBack }: {
   const phones = parsePhones(emp.telefono ?? '');
   const go = (d: number) => setYm(({ y, m }) => { const n = m + d; return { y: y + Math.floor(n / 12), m: ((n % 12) + 12) % 12 }; });
 
+  const vacDays = allowance(data.vacCfg, emp, ym.y).dias;
   const usedV = [...data.entries.values()].filter((x) => x.employeeId === emp.id && x.code === 'V' && x.date.startsWith(`${ym.y}-`)).length;
   const monthNotes = days.map((d) => ({ d, n: data.notes.get(entryKey(emp.id, d)) })).filter((x) => x.n);
 
@@ -279,7 +281,7 @@ function PersonDetail({ data, emp, initialDate, onBack }: {
           {emp.extension && <div><dt>Extensión</dt><dd>{emp.extension}</dd></div>}
           {emp.teamLeader && <div><dt>Team leader</dt><dd>{emp.teamLeader}</dd></div>}
           {emp.almacen && <div><dt>Almacén</dt><dd>{emp.almacen}</dd></div>}
-          <div><dt>Vacaciones {ym.y}</dt><dd className={emp.diasVacaciones - usedV < 0 ? 'neg' : ''}>{emp.diasVacaciones - usedV} de {emp.diasVacaciones} pendientes</dd></div>
+          <div><dt>Vacaciones {ym.y}</dt><dd className={vacDays - usedV < 0 ? 'neg' : ''}>{vacDays - usedV} de {vacDays} pendientes</dd></div>
         </dl>
       </section>
 

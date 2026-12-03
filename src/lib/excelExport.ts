@@ -1,4 +1,5 @@
 import type { Code, Dataset } from '../types';
+import { allowance, type VacConfig } from './vacations';
 import { MONTHS_SHORT, WEEKDAY_LETTER, dateRange, isWeekend, parseIso, weekday } from './dates';
 
 const argb = (hex: string) => `FF${hex.replace('#', '').toUpperCase().padStart(6, '0')}`;
@@ -8,7 +9,7 @@ const argb = (hex: string) => `FF${hex.replace('#', '').toUpperCase().padStart(6
  * días en columnas, colores por clave) + una hoja de resumen y la leyenda.
  * ExcelJS se carga solo al exportar para no ralentizar el arranque de la app.
  */
-export async function exportToExcel(d: Dataset, from: string, to: string, fileName: string) {
+export async function exportToExcel(d: Dataset, from: string, to: string, fileName: string, vac?: VacConfig) {
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Control de Ausencias';
@@ -69,7 +70,8 @@ export async function exportToExcel(d: Dataset, from: string, to: string, fileNa
       const code = byKey.get(`${e.id}|${day}`);
       if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
     });
-    sum.addRow([e.nombre, e.siglas ?? '', e.equipo, e.zona, ...ordered.map((c) => counts.get(c.code) ?? 0), e.diasVacaciones, e.diasVacaciones - (counts.get('V') ?? 0)]);
+    const dias = vac ? allowance(vac, e, parseIso(from).y).dias : e.diasVacaciones;
+    sum.addRow([e.nombre, e.siglas ?? '', e.equipo, e.zona, ...ordered.map((c) => counts.get(c.code) ?? 0), dias, dias - (counts.get('V') ?? 0)]);
   });
   sum.getColumn(1).width = 34;
 

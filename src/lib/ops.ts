@@ -1,4 +1,5 @@
 import type { CellChange, Code, Employee, Entry, Note, OpsConfig } from '../types';
+import { allowance, type VacConfig } from './vacations';
 import { addDays, dateRange, isWeekend, parseIso, weekday } from './dates';
 
 /**
@@ -203,10 +204,12 @@ export interface Balance {
   bajas: number;
 }
 
-export function balances(employees: Employee[], entries: Map<string, Entry>, year: number): Balance[] {
-  const map = new Map<string, Balance>(employees.map((e) => [e.id, {
-    emp: e, vac: e.diasVacaciones, vacUsed: 0, vacLeft: e.diasVacaciones, vpLeft: e.vpPendientes, worked: 0, compensated: 0, pc: 0, bajas: 0,
-  }]));
+/** Saldos del año. Con `vac`, los días y la VP salen de las vacaciones por año; sin él, de la ficha. */
+export function balances(employees: Employee[], entries: Map<string, Entry>, year: number, vac?: VacConfig): Balance[] {
+  const map = new Map<string, Balance>(employees.map((e) => {
+    const a = vac ? allowance(vac, e, year) : { dias: e.diasVacaciones, vp: e.vpPendientes };
+    return [e.id, { emp: e, vac: a.dias, vacUsed: 0, vacLeft: a.dias, vpLeft: a.vp, worked: 0, compensated: 0, pc: 0, bajas: 0 }];
+  }));
   const prefix = `${year}-`;
   for (const en of entries.values()) {
     if (!en.date.startsWith(prefix)) continue;

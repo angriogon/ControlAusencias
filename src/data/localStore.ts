@@ -216,6 +216,16 @@ export class LocalStore implements DataStore {
     ], label);
   }
 
+  async syncExcelPeople(people: Employee[], label: string) {
+    const ops = people.map((p) => {
+      const cur = this.state.employees.get(p.id);
+      // Las siglas, el orden y las notas de una ficha existente son de la app
+      const value = cur ? { ...p, siglas: cur.siglas, orden: cur.orden, notas: cur.notas } : p;
+      return { kind: 'employee' as const, id: p.id, value };
+    });
+    if (ops.length) await this.write(ops, label);
+  }
+
   async saveEmployee(e: Employee) {
     this.requireAdmin('Gestionar personas');
     await this.write([{ kind: 'employee', id: e.id, value: e }], this.state.employees.has(e.id) ? `Edita ficha de ${e.nombre}` : `Alta de ${e.nombre}`);

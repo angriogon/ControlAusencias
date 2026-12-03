@@ -14,12 +14,29 @@ import { fold } from './search';
 /** Clave de persona: nombre sin tildes, mayúsculas ni espacios de más. */
 export const personKey = (nombre: string) => fold(nombre).replace(/\s+/g, ' ').trim();
 
+/** Datos de la ficha que vienen del Excel y se sincronizan (no siglas, orden ni notas, que son de la app). */
+export const PERSON_FIELDS = ['telefono', 'extension', 'almacen', 'teamLeader', 'equipo', 'zona', 'guardias', 'sede', 'diasVacaciones', 'vpPendientes', 'diasLh'] as const;
+export type PersonField = (typeof PERSON_FIELDS)[number];
+export type PersonRow = Pick<Employee, 'nombre' | 'orden' | PersonField>;
+const FIELD_LABEL: Record<PersonField, string> = {
+  telefono: 'teléfono', extension: 'extensión', almacen: 'almacén', teamLeader: 'team leader', equipo: 'equipo', zona: 'zona',
+  guardias: 'guardias', sede: 'sede', diasVacaciones: 'días de vacaciones', vpPendientes: 'VP', diasLh: 'días LH',
+};
+
 export interface Snapshot {
   /** persona|fecha → valores del Excel. */
   cells: Map<string, { code?: string; note?: string }>;
   /** Personas que aparecen en el Excel (clave → nombre tal cual). */
   people: Map<string, string>;
+  /** Fila de cada persona (clave → datos de su ficha). Las fotos antiguas no la tienen. */
+  rows?: Map<string, PersonRow>;
 }
+
+const rowOf = (e: Employee): PersonRow => {
+  const r = { nombre: e.nombre, orden: e.orden } as PersonRow;
+  for (const f of PERSON_FIELDS) (r as Record<string, unknown>)[f] = e[f];
+  return r;
+};
 
 /** Foto del Excel a partir del resultado del importador. */
 export function snapshotOf(ds: Dataset): Snapshot {
@@ -33,13 +50,105 @@ export function snapshotOf(ds: Dataset): Snapshot {
   };
   for (const e of ds.entries) put(e.employeeId, e.date, { code: e.code });
   for (const n of ds.notes ?? []) if (n.text.trim()) put(n.employeeId, n.date, { note: n.text.trim() });
-  return { cells, people: new Map(ds.employees.map((e) => [personKey(e.nombre), e.nombre])) };
+  return {
+    cells,
+    people: new Map(ds.employees.map((e) => [personKey(e.nombre), e.nombre])),
+    rows: new Map(ds.employees.map((e) => [personKey(e.nombre), rowOf(e)])),
+  };
 }
 
 /** Para guardar la foto en IndexedDB. */
-export const serializeSnapshot = (s: Snapshot) => ({ cells: [...s.cells], people: [...s.people] });
-export const deserializeSnapshot = (x: { cells: [string, { code?: string; note?: string }][]; people: [string, string][] }): Snapshot =>
-  ({ cells: new Map(x.cells), people: new Map(x.people) });
+export const serializeSnapshot = (s: Snapshot) => ({ cells: [...s.cells], people: [...s.people], rows: s.rows ? [...s.rows] : undefined });
+export const deserializeSnapshot = (x: { cells: [string, { code?: string; note?: string }][]; people: [string, string][]; rows?: [string, PersonRow][] }): Snapshot =>
+  ({ cells: new Map(x.cells), people: new Map(x.people), rows: x.rows ? new Map(x.rows) : undefined });
+
+// ---------------------------------------------------------------------
+// Personas (filas del Excel): altas, bajas y cambios de datos
+// ---------------------------------------------------------------------
+
+/** Cuántas bajas como máximo se aplican solas en una lectura; más, mejor revisarlas a mano. */
+export const MAX_AUTO_REMOVALS = 5;
+
+export interface PeoplePlan {
+  /** Personas nuevas en el Excel: se dan de alta. */
+  add: Employee[];
+  /** Fichas que cambian (datos del Excel, o reactivadas porque vuelven a estar en el Excel). */
+  update: Employee[];
+  /** Personas que ya no están en el Excel: se dan de baja (se ocultan; se conservan sus marcas). */
+  remove: Employee[];
+}
+
+const empMap = (employees: Employee[]) => {
+  const m = new Map<string, Employee>();
+  for (const e of employees) if (!m.has(personKey(e.nombre)) || e.activo) m.set(personKey(e.nombre), e);
+  return m;
+};
+
+const newEmployee = (r: PersonRow): Employee => ({
+  id: crypto.randomUUID(), nombre: r.nombre, siglas: '', notas: '', activo: true, orden: r.orden,
+  telefono: r.telefono, extension: r.extension, almacen: r.almacen, teamLeader: r.teamLeader, equipo: r.equipo, zona: r.zona,
+  guardias: r.guardias, sede: r.sede, diasVacaciones: r.diasVacaciones, vpPendientes: r.vpPendientes, diasLh: r.diasLh,
+});
+
+/**
+ * Qué cambiar en las personas de la app según el Excel, solo con lo que ha cambiado EN EL
+ * EXCEL desde la última lectura (como las celdas): altas de filas nuevas, datos que han
+ * cambiado y bajas de filas que ya no están. Sin foto anterior con filas, solo altas.
+ */
+export function planPeople(prev: Snapshot | null, next: Snapshot, employees: Employee[]): PeoplePlan {
+  const byKey = empMap(employees);
+  const plan: PeoplePlan = { add: [], update: [], remove: [] };
+  if (!next.rows) return plan;
+  for (const [k, row] of next.rows) {
+    const e = byKey.get(k);
+    if (!e) { plan.add.push(newEmployee(row)); continue; }
+    const before = prev?.rows?.get(k);
+    const patch: Partial<Employee> = {};
+    if (prev?.rows && !before && !e.activo) patch.activo = true; // vuelve a estar en el Excel
+    if (before) for (const f of PERSON_FIELDS) if (before[f] !== row[f] && e[f] !== row[f]) (patch as Record<string, unknown>)[f] = row[f];
+    if (Object.keys(patch).length) plan.update.push({ ...e, ...patch });
+  }
+  if (prev?.rows) {
+    for (const k of prev.rows.keys()) {
+      const e = byKey.get(k);
+      if (!next.rows.has(k) && e?.activo) plan.remove.push({ ...e, activo: false });
+    }
+  }
+  return plan;
+}
+
+export type PersonDiffKind = 'person-new' | 'person-back' | 'person-gone' | 'person-field';
+export interface PersonDiff {
+  kind: PersonDiffKind;
+  nombre: string;
+  /** Qué se hará, en palabras. */
+  detail: string;
+  /** La ficha tal y como quedará si se aplica. */
+  result: Employee;
+}
+
+/** Comparación COMPLETA de personas Excel ↔ app (para «Revisar diferencias»). */
+export function peopleDiff(next: Snapshot, employees: Employee[]): PersonDiff[] {
+  if (!next.rows) return [];
+  const byKey = empMap(employees);
+  const out: PersonDiff[] = [];
+  for (const [k, row] of next.rows) {
+    const e = byKey.get(k);
+    if (!e) { out.push({ kind: 'person-new', nombre: row.nombre, detail: [row.equipo, row.zona, row.sede].filter(Boolean).join(' · ') || 'Fila nueva del Excel', result: newEmployee(row) }); continue; }
+    const changed = PERSON_FIELDS.filter((f) => e[f] !== row[f]);
+    if (!e.activo) out.push({ kind: 'person-back', nombre: e.nombre, detail: 'Está oculta en la app y vuelve a estar en el Excel', result: { ...e, activo: true, ...Object.fromEntries(changed.map((f) => [f, row[f]])) } });
+    else if (changed.length) {
+      out.push({ kind: 'person-field', nombre: e.nombre, detail: changed.map((f) => `${FIELD_LABEL[f]}: ${String(e[f]) || '(vacío)'} → ${String(row[f]) || '(vacío)'}`).join(' · '),
+        result: { ...e, ...Object.fromEntries(changed.map((f) => [f, row[f]])) } });
+    }
+  }
+  for (const e of employees) {
+    if (e.activo && !next.rows.has(personKey(e.nombre))) {
+      out.push({ kind: 'person-gone', nombre: e.nombre, detail: [e.equipo, e.zona, e.sede].filter(Boolean).join(' · '), result: { ...e, activo: false } });
+    }
+  }
+  return out.sort((a, b) => a.kind.localeCompare(b.kind) || a.nombre.localeCompare(b.nombre));
+}
 
 export interface SyncPlan {
   cells: CellChange[];

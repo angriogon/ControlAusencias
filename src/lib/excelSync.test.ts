@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Dataset, Employee, Entry, Note } from '../types';
 import { DEFAULT_CODES } from './codes';
-import { deserializeSnapshot, personKey, planSync, serializeSnapshot, snapshotOf } from './excelSync';
+import { deserializeSnapshot, peopleDiff, personKey, planPeople, planSync, serializeSnapshot, snapshotOf } from './excelSync';
 
 const emp = (id: string, nombre: string): Employee => ({ id, nombre, activo: true } as Employee);
 // En el Excel cada lectura da ids nuevos: se cruza por nombre
@@ -99,5 +99,53 @@ describe('revisar diferencias con el Excel (comparación completa)', () => {
     const ch = rowsToChanges(rows.filter((r) => r.kind !== 'note-app-only'));
     expect(ch.cells).toContainEqual({ employeeId: 'a', date: '2026-11-05', code: null });
     expect(ch.notes).toEqual([{ employeeId: 'a', date: '2026-11-03', text: 'baja' }]);
+  });
+});
+
+describe('personas (filas del Excel)', () => {
+  const ficha = (id: string, nombre: string, extra: Partial<Employee> = {}): Employee => ({
+    id, nombre, siglas: 'XX', telefono: '600', extension: '', almacen: '', teamLeader: '', equipo: 'TEC.P', zona: 'Occ', guardias: '',
+    sede: 'Huelva', diasVacaciones: 25, vpPendientes: 0, diasLh: 0, notas: 'nota de la app', orden: 0, activo: true, ...extra,
+  });
+  const foto = (emps: Employee[]) => snapshotOf({ employees: emps, codes: [], entries: [], notes: [] });
+
+  it('sin foto anterior con filas: solo altas', () => {
+    const plan = planPeople(null, foto([ficha('x', 'Ana Gil'), ficha('y', 'Nuevo Técnico')]), [ficha('a', 'Ana Gil'), ficha('b', 'Se Fue')]);
+    expect(plan.add.map((e) => e.nombre)).toEqual(['Nuevo Técnico']);
+    expect(plan.add[0].siglas).toBe('');
+    expect(plan.update).toEqual([]);
+    expect(plan.remove).toEqual([]);
+  });
+
+  it('con foto anterior: cambios de datos del Excel, bajas y vueltas; respeta siglas y notas', () => {
+    const antes = foto([ficha('1', 'Ana Gil'), ficha('2', 'Se Fue'), ficha('3', 'Vuelve')]);
+    const app = [ficha('a', 'Ana Gil'), ficha('b', 'Se Fue'), ficha('c', 'Vuelve', { activo: false })];
+    const ahora = foto([ficha('1', 'Ana Gil', { telefono: '611', zona: 'Cen' }), ficha('3', 'Vuelve')]);
+    const plan = planPeople(antes, ahora, app);
+    expect(plan.update.map((e) => [e.nombre, e.telefono, e.zona, e.siglas, e.notas])).toEqual([['Ana Gil', '611', 'Cen', 'XX', 'nota de la app']]);
+    expect(plan.remove.map((e) => [e.nombre, e.activo])).toEqual([['Se Fue', false]]);
+    // «Vuelve» estaba en la foto anterior: oculta a mano en la app, no se reactiva sola
+    expect(plan.update.some((e) => e.nombre === 'Vuelve')).toBe(false);
+  });
+
+  it('un dato cambiado en la app y no en el Excel no se pisa', () => {
+    const antes = foto([ficha('1', 'Ana Gil')]);
+    const plan = planPeople(antes, foto([ficha('1', 'Ana Gil')]), [ficha('a', 'Ana Gil', { telefono: '699' })]);
+    expect(plan.update).toEqual([]);
+  });
+
+  it('revisión completa: nuevas, ocultas que vuelven, datos distintos y las que ya no están', () => {
+    const app = [ficha('a', 'Ana Gil', { telefono: '699' }), ficha('b', 'Ya No Está'), ficha('c', 'Oculta', { activo: false })];
+    const d = peopleDiff(foto([ficha('1', 'Ana Gil'), ficha('2', 'Nueva'), ficha('3', 'Oculta')]), app);
+    expect(d.map((x) => [x.kind, x.nombre])).toEqual([
+      ['person-back', 'Oculta'], ['person-field', 'Ana Gil'], ['person-gone', 'Ya No Está'], ['person-new', 'Nueva'],
+    ]);
+    expect(d.find((x) => x.kind === 'person-field')!.detail).toBe('teléfono: 699 → 600');
+  });
+
+  it('la foto guarda y recupera las filas (y las antiguas, sin filas, siguen valiendo)', () => {
+    const s = foto([ficha('1', 'Ana Gil')]);
+    expect(deserializeSnapshot(JSON.parse(JSON.stringify(serializeSnapshot(s)))).rows!.get('ana gil')!.telefono).toBe('600');
+    expect(deserializeSnapshot({ cells: [], people: [] }).rows).toBeUndefined();
   });
 });
