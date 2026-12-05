@@ -51,7 +51,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
           # Webs que pueden meter la app en un marco (la consola de operaciones). Vacío = ninguna.
           VITE_EMBED_ORIGINS: ${{ vars.VITE_EMBED_ORIGINS }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:
